@@ -1,0 +1,20 @@
+node_modules/
+build/
+dist/
+coverage/
+.DS_Store
+*.log
+.env*
+!.env.example
+
+# Runtime caches & local fallback (server.ts)
+data/
+temp-uploads/
+public/uploads/
+
+# Editor / IDE
+.vscode/
+.idea/
+
+# Claude Code local user settings
+.claude/settings.local.json

@@ -1,0 +1,166 @@
+{
+  "entities": {
+    "HeroContent": {
+      "title": "Hero Content",
+      "description": "Content for the hero section",
+      "type": "object",
+      "properties": {
+        "badge": { "type": "string" },
+        "titlePart1": { "type": "string" },
+        "titlePart2": { "type": "string" },
+        "description": { "type": "string" },
+        "videoUrl": { "type": "string" },
+        "whyUsImage": { "type": "string" },
+        "stats": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "value": { "type": "string" },
+              "label": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "Service": {
+      "title": "Service",
+      "description": "Specialized event services",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "detail": { "type": "string" },
+        "color": { "type": "string" },
+        "image": { "type": "string" },
+        "order": { "type": "number" }
+      },
+      "required": ["title", "description", "color"]
+    },
+    "PortfolioItem": {
+      "title": "Portfolio Item",
+      "description": "Featured projects",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "category": { "type": "string" },
+        "image": { "type": "string" },
+        "span": { "type": "string" },
+        "order": { "type": "number" }
+      },
+      "required": ["title", "category", "image"]
+    },
+    "ProductionService": {
+      "title": "Production Service",
+      "description": "Merchandise and items produced",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "icon": { "type": "string" },
+        "description": { "type": "string" },
+        "image": { "type": "string" },
+        "categoryTag": { "type": "string" },
+        "order": { "type": "number" }
+      },
+      "required": ["name"]
+    },
+    "Client": {
+      "title": "Client",
+      "description": "Logos or names of trusted partners",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "order": { "type": "number" }
+      },
+      "required": ["name"]
+    },
+    "ContactSettings": {
+      "title": "Contact Settings",
+      "description": "Contact info and social links",
+      "type": "object",
+      "properties": {
+        "phone": { "type": "string" },
+        "email": { "type": "string" },
+        "address": { "type": "string" },
+        "instagram": { "type": "string" },
+        "whatsapp": { "type": "string" }
+      }
+    },
+    "VideoBanner": {
+      "title": "Video Banner",
+      "description": "Background videos for the hero section",
+      "type": "object",
+      "properties": {
+        "url": { "type": "string" },
+        "title": { "type": "string" },
+        "active": { "type": "boolean" },
+        "order": { "type": "number" }
+      },
+      "required": ["url"]
+    },
+    "TeamMember": {
+      "title": "Team Member",
+      "description": "Staff and team members",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "role": { "type": "string" },
+        "image": { "type": "string" },
+        "instagram": { "type": "string" },
+        "twitter": { "type": "string" },
+        "order": { "type": "number" }
+      },
+      "required": ["name", "role"]
+    },
+    "GalleryItem": {
+      "title": "Gallery Item",
+      "description": "Documentation photo from events",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "image": { "type": "string" },
+        "category": { "type": "string" },
+        "order": { "type": "number" }
+      },
+      "required": ["image"]
+    }
+  },
+  "firestore": {
+    "settings/hero": {
+      "schema": "HeroContent",
+      "description": "Global hero section text"
+    },
+    "settings/contact": {
+      "schema": "ContactSettings",
+      "description": "Global contact info"
+    },
+    "banners": {
+      "schema": "VideoBanner",
+      "description": "Collection of background videos"
+    },
+    "services": {
+      "schema": "Service",
+      "description": "Collection of event services"
+    },
+    "portfolio": {
+      "schema": "PortfolioItem",
+      "description": "Collection of featured works"
+    },
+    "productionServices": {
+      "schema": "ProductionService",
+      "description": "Collection of merchandise services"
+    },
+    "clients": {
+      "schema": "Client",
+      "description": "Collection of client names"
+    },
+    "members": {
+      "schema": "TeamMember",
+      "description": "Collection of team members"
+    },
+    "gallery": {
+      "schema": "GalleryItem",
+      "description": "Collection of documentation photos"
+    }
+  }
+}
