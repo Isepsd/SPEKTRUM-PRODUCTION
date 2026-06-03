@@ -6,7 +6,10 @@ service firebase.storage {
     }
     
     function isAdmin() {
-      return isSignedIn() && request.auth.token.email == 'fredyjuniawan71@gmail.com';
+      return isSignedIn() && (
+        request.auth.token.email == 'fredyjuniawan71@gmail.com' ||
+        request.auth.token.email == 'daniqwert4@gmail.com'
+      );
     }
 
     match /{allPaths=**} {

@@ -119,10 +119,30 @@ export const AdminPanel = ({ hero, banners, services, portfolio, productionServi
   const { user, isAdmin, loading } = useAdmin();
   const [isOpen, setIsOpen] = useState(isStandalone);
   const [activeTab, setActiveTab] = useState('hero');
+  const [seedStatus, setSeedStatus] = useState<string | null>(null);
 
   useEffect(() => {
     if (isStandalone) setIsOpen(true);
   }, [isStandalone]);
+
+  useEffect(() => {
+    if (!isAdmin) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await localApi.seedIfEmpty();
+        if (cancelled) return;
+        if (res.seeded) {
+          console.log('[Seed]', res.details);
+          setSeedStatus('Initial data seeded to Firestore');
+          setTimeout(() => setSeedStatus(null), 4000);
+        }
+      } catch (e) {
+        console.error('Seed failed', e);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [isAdmin]);
 
   if (loading) return null;
 
@@ -302,6 +322,9 @@ const HeroEditor = ({ data }: { data: any }) => {
               accept="video/mp4,video/x-m4v,video/*,image/*"
               onUpload={async (url) => {
                 const newData = {...formData, videoUrl: url};
+                // Keep the uploaded URL in the form and mark dirty so the manual
+                // Save button can retry if the auto-save to Firestore fails.
+                dirtyRef.current = true;
                 setFormData(newData);
                 // Auto-save on upload for better UX
                 try {
@@ -312,6 +335,7 @@ const HeroEditor = ({ data }: { data: any }) => {
                   setTimeout(() => setSuccess(false), 3000);
                 } catch (e) {
                   console.error("Auto-save hero failed:", e);
+                  alert("File berhasil diupload, tetapi gagal disimpan ke database. URL sudah terisi di form — klik 'Simpan' untuk mencoba lagi. (Pastikan akun Anda punya akses admin.)");
                 } finally {
                   setSaving(false);
                 }
@@ -356,6 +380,8 @@ const HeroEditor = ({ data }: { data: any }) => {
               accept="image/*"
               onUpload={async (url) => {
                 const newData = {...formData, whyUsImage: url};
+                // Keep the uploaded URL and mark dirty so manual Save can retry.
+                dirtyRef.current = true;
                 setFormData(newData);
                 // Auto-save on upload for better UX
                 try {
@@ -366,6 +392,7 @@ const HeroEditor = ({ data }: { data: any }) => {
                   setTimeout(() => setSuccess(false), 3000);
                 } catch (e) {
                   console.error("Auto-save hero whyus failed:", e);
+                  alert("File berhasil diupload, tetapi gagal disimpan ke database. URL sudah terisi di form — klik 'Simpan' untuk mencoba lagi. (Pastikan akun Anda punya akses admin.)");
                 } finally {
                   setSaving(false);
                 }
@@ -581,9 +608,13 @@ const ListEditor = ({ collectionName, initialData, fields }: { collectionName: s
         }
       });
 
-      // Also remove local items that no longer exist on server (unless they are new unsaved items? 
-      // but new items are saved immediately in our handleAdd)
-      const filteredData = newData.filter(li => initialData.find(ri => ri.id === li.id));
+      // Remove local items that no longer exist on the server, BUT keep items
+      // that are still dirty (being edited) or were just added and haven't shown
+      // up in the server snapshot yet — otherwise the user's unsaved work would
+      // silently disappear during a sync.
+      const filteredData = newData.filter(li =>
+        initialData.find(ri => ri.id === li.id) || dirtyItems[li.id]
+      );
       if (filteredData.length !== newData.length) {
         changed = true;
       }
@@ -616,8 +647,12 @@ const ListEditor = ({ collectionName, initialData, fields }: { collectionName: s
       setTimeout(() => setSavingStatus(null), 1500);
     } catch (error) {
       setSavingStatus(null);
+      // Keep the item marked dirty so the "Save Changes" button stays active
+      // and the user can retry — e.g. when an upload reached Cloudinary but the
+      // Firestore write was rejected.
+      setDirtyItems(prev => ({ ...prev, [id]: true }));
       console.error(`Update ${collectionName} failed:`, error);
-      alert('Gagal menyimpan perubahan. Silakan coba lagi.');
+      alert('Gagal menyimpan ke database. Perubahan masih tersimpan di form — klik "Save Changes" untuk mencoba lagi. (Pastikan akun Anda punya akses admin.)');
     }
   };
 
@@ -706,11 +741,13 @@ const ListEditor = ({ collectionName, initialData, fields }: { collectionName: s
                         path={`media/${collectionName}`}
                         accept={(collectionName === 'banners') ? 'video/*,image/*' : (field === 'url' ? 'video/*' : 'image/*')}
                         buttonLabel={(collectionName === 'banners') ? 'Upload Media' : (field === 'url' ? 'Upload Video' : 'Upload Image')}
-                        onUpload={(url) => {
+                        onUpload={async (url) => {
                           const newData = [...data];
                           newData[idx] = { ...newData[idx], [field]: url };
                           setData(newData);
-                          handleUpdate(item.id, { [field]: url });
+                          // Await so the uploader spinner stays until the
+                          // Firestore save finishes (or surfaces an error).
+                          await handleUpdate(item.id, { [field]: url });
                         }}
                        />
                      </div>

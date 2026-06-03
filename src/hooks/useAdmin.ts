@@ -9,31 +9,35 @@ export function useAdmin() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    const SUPER_ADMINS = ['fredyjuniawan71@gmail.com', 'daniqwert4@gmail.com'];
+    let active = true;
     const unsub = onAuthStateChanged(auth, async (user) => {
+      if (!active) return;
       setUser(user);
       if (user) {
-        try {
-          const adminDoc = await getDoc(doc(db, 'admins', user.uid));
-          const normalizedEmail = user.email?.toLowerCase().trim() || '';
-          const isAdminEmail = normalizedEmail === 'fredyjuniawan71@gmail.com';
-          
-          if (isAdminEmail) {
-            console.log("Super Admin recognized:", normalizedEmail);
-            setIsAdmin(true);
-          } else {
-            setIsAdmin(adminDoc.exists());
+        const normalizedEmail = user.email?.toLowerCase().trim() || '';
+        const isSuperAdmin = SUPER_ADMINS.includes(normalizedEmail);
+        if (isSuperAdmin) {
+          console.log("Super Admin recognized:", normalizedEmail);
+          if (active) setIsAdmin(true);
+        } else {
+          try {
+            const adminDoc = await getDoc(doc(db, 'admins', user.uid));
+            if (active) setIsAdmin(adminDoc.exists());
+          } catch (e) {
+            console.error("Admin check failed", e);
+            if (active) setIsAdmin(false);
           }
-        } catch (e) {
-          console.error("Admin check failed", e);
-          const normalizedEmail = user.email?.toLowerCase().trim() || '';
-          setIsAdmin(normalizedEmail === 'fredyjuniawan71@gmail.com');
         }
       } else {
-        setIsAdmin(false);
+        if (active) setIsAdmin(false);
       }
-      setLoading(false);
+      if (active) setLoading(false);
     });
-    return unsub;
+    return () => {
+      active = false;
+      unsub();
+    };
   }, []);
 
   return { user, isAdmin, loading };

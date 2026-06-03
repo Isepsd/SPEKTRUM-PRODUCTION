@@ -13,8 +13,9 @@ service cloud.firestore {
 
     function isAdmin() {
       return isSignedIn() && (
-        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) || 
-        request.auth.token.email.matches('(?i)fredyjuniawan71@gmail.com')
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        request.auth.token.email.matches('(?i)fredyjuniawan71@gmail.com') ||
+        request.auth.token.email.matches('(?i)daniqwert4@gmail.com')
       );
     }
 
@@ -54,6 +55,11 @@ service cloud.firestore {
     }
 
     match /members/{docId} {
+      allow read: if true;
+      allow write: if isAdmin() && isValidId(docId);
+    }
+
+    match /gallery/{docId} {
       allow read: if true;
       allow write: if isAdmin() && isValidId(docId);
     }

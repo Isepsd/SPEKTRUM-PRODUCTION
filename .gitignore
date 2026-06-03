@@ -7,6 +7,14 @@ coverage/
 .env*
 !.env.example
 
+# Google Service Account credentials - NEVER commit these!
+spektrum-production-*.json
+*-service-account*.json
+*-key.json
+service-account.json
+PASTE-INI-KE-RENDER.txt
+*PASTE*RENDER*
+
 # Runtime caches & local fallback (server.ts)
 data/
 temp-uploads/

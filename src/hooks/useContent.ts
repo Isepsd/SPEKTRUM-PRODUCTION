@@ -1,43 +1,30 @@
-import { useState, useEffect, useRef } from 'react';
-import { localApi } from '../lib/api';
+import { useState, useEffect } from 'react';
+import { collection, doc, onSnapshot, query } from 'firebase/firestore';
+import { db } from '../lib/firebase';
 
 export function useSettings<T>(docId: string, initialData: T) {
   const [data, setData] = useState<T>(initialData);
   const [loading, setLoading] = useState(true);
-  const lastJsonRef = useRef<string>('');
 
   useEffect(() => {
-    let cancelled = false;
-
-    const fetchData = async () => {
-      try {
-        const allData = await localApi.getData();
-        if (cancelled) return;
-        const settings = allData.settings as any;
-        if (settings && settings[docId]) {
-          const next = settings[docId];
-          const nextJson = JSON.stringify(next);
-          // Skip setState if the server payload is identical — avoids
-          // re-render cascades and clobbering admin form state.
-          if (nextJson !== lastJsonRef.current) {
-            lastJsonRef.current = nextJson;
-            setData(next);
-          }
+    const unsub = onSnapshot(
+      doc(db, 'settings', docId),
+      (snap) => {
+        if (snap.exists()) {
+          setData(snap.data() as T);
+        } else {
+          // Document was removed (or never existed) — fall back to defaults
+          // instead of serving stale data.
+          setData(initialData);
         }
-      } catch (error) {
-        console.error(`Error fetching settings/${docId}:`, error);
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    };
-
-    fetchData();
-    // Poll every 5 seconds for "pseudo-realtime" updates.
-    const interval = setInterval(fetchData, 5000);
-    return () => {
-      cancelled = true;
-      clearInterval(interval);
-    };
+        setLoading(false);
+      },
+      (error) => {
+        console.error(`Error subscribing settings/${docId}:`, error);
+        setLoading(false);
+      },
+    );
+    return unsub;
   }, [docId]);
 
   return { data, loading };
@@ -46,37 +33,22 @@ export function useSettings<T>(docId: string, initialData: T) {
 export function useCollection<T>(collectionName: string, _sortBy: string = 'order') {
   const [data, setData] = useState<T[]>([]);
   const [loading, setLoading] = useState(true);
-  const lastJsonRef = useRef<string>('');
 
   useEffect(() => {
-    let cancelled = false;
-
-    const fetchData = async () => {
-      try {
-        const allData = await localApi.getData();
-        if (cancelled) return;
-        const collection = (allData as any)[collectionName];
-        if (collection) {
-          const sorted = [...collection].sort((a: any, b: any) => (a.order || 0) - (b.order || 0));
-          const nextJson = JSON.stringify(sorted);
-          if (nextJson !== lastJsonRef.current) {
-            lastJsonRef.current = nextJson;
-            setData(sorted);
-          }
-        }
-      } catch (error) {
-        console.error(`Error fetching collection ${collectionName}:`, error);
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    };
-
-    fetchData();
-    const interval = setInterval(fetchData, 5000);
-    return () => {
-      cancelled = true;
-      clearInterval(interval);
-    };
+    const unsub = onSnapshot(
+      query(collection(db, collectionName)),
+      (snap) => {
+        const items = snap.docs.map((d) => ({ id: d.id, ...d.data() })) as T[];
+        items.sort((a: any, b: any) => (a.order || 0) - (b.order || 0));
+        setData(items);
+        setLoading(false);
+      },
+      (error) => {
+        console.error(`Error subscribing collection ${collectionName}:`, error);
+        setLoading(false);
+      },
+    );
+    return unsub;
   }, [collectionName]);
 
   return { data, loading };

@@ -42,6 +42,7 @@ import { AdminPanel } from "./components/AdminPanel";
 import { resolveMediaUrl } from "./lib/api";
 import whyUsFallbackImage from "./assets/images/regenerated_image_1779354550027.jpg";
 import heroCrowdImage from "./assets/images/regenerated_image_1778139188173.jpg";
+import whyUsVideo from "./assets/video/spektrumprod.mp4";
 
 // --- Components ---
 
@@ -369,12 +370,13 @@ export default function App() {
   });
 
   // Dynamic Content Fetching
-  const heroRes = useSettings('hero', {
+  const heroRes = useSettings<any>('hero', {
     badge: 'Best Event Planner in Bandung',
     titlePart1: 'Plan Your Next',
     titlePart2: 'Event Today',
     description: 'Spektrum Production adalah mitra kreatif Anda dalam merencanakan dan mengeksekusi pengalaman tak terlupakan dengan detail sempurna dan inovasi tanpa batas.',
     videoUrl: 'https://assets.mixkit.co/videos/preview/mixkit-audience-raising-their-arms-at-a-music-concert-4475-large.mp4',
+    whyUsImage: '',
     stats: [
       { value: '500+', label: 'Events Managed' },
       { value: '100+', label: 'Global Clients' }
@@ -401,17 +403,16 @@ export default function App() {
   const contact = contactRes.data;
   const gallery = galleryRes.data;
 
-  // Use dynamic video from banners if available, else fallback to hero.videoUrl
+  // Use dynamic video from banners if available, else fallback to hero.videoUrl, else final default
+  const DEFAULT_HERO_VIDEO = 'https://assets.mixkit.co/videos/preview/mixkit-audience-raising-their-arms-at-a-music-concert-4475-large.mp4';
   const activeVideoUrl = useMemo(() => {
     const sortedBanners = [...bannersRes.data].sort((a, b) => (a.order || 0) - (b.order || 0));
-    const activeBanner = sortedBanners.find(b => b.active === true || b.active === "true" || b.active === "yes");
-    if (activeBanner) {
-      return activeBanner.url;
-    }
-    if (sortedBanners.length > 0) {
-      return sortedBanners[0].url;
-    }
-    return hero.videoUrl;
+    const activeBanner = sortedBanners.find(b => (b.active === true || b.active === "true" || b.active === "yes") && b.url);
+    if (activeBanner) return activeBanner.url;
+    const firstBannerWithUrl = sortedBanners.find(b => b.url && String(b.url).trim() !== '');
+    if (firstBannerWithUrl) return firstBannerWithUrl.url;
+    if (hero.videoUrl && String(hero.videoUrl).trim() !== '') return hero.videoUrl;
+    return DEFAULT_HERO_VIDEO;
   }, [bannersRes.data, hero.videoUrl]);
 
   const isVideo = useMemo(() => {
@@ -734,12 +735,12 @@ export default function App() {
                 </div>
                 
                 {/* Floating Info Card */}
-                <motion.div 
-                  initial={{ x: 50, opacity: 0 }}
-                  animate={{ x: 0, opacity: 1 }}
-                  transition={{ delay: 0.8 }}
-                  className="absolute bottom-12 -left-12 bg-white p-6 rounded-[2rem] shadow-2xl max-w-[280px] border border-slate-100"
-                >
+              <motion.div
+                initial={{ x: 50, opacity: 0 }}
+                animate={{ x: 0, opacity: 1 }}
+                transition={{ delay: 0.8 }}
+                className="absolute bottom-12 -left-[125px] z-20 bg-white p-6 rounded-[2rem] shadow-2xl max-w-[280px] border border-slate-100"
+              >
                   <div className="flex items-center gap-4 mb-4">
                     <div className="w-12 h-12 bg-[#4FB9E6] rounded-full flex items-center justify-center text-white">
                       <Zap size={24} />
@@ -798,14 +799,14 @@ export default function App() {
                 <Users size={14} /> Professionals
               </div>
               <h2 className="text-5xl md:text-7xl font-black text-slate-900 tracking-tighter mb-6">
-                Board of <span className="text-[#004094]">Director</span>
+                OUR <span className="text-[#004094]">TEAM</span>
               </h2>
               <p className="text-slate-500 text-lg max-w-2xl mx-auto font-medium">
                 Meet our passionate and dedicated team experts who work tirelessly to bring your event vision to life with perfection.
               </p>
             </div>
 
-            <div className="grid md:grid-cols-3 gap-12">
+           <div className="grid md:grid-cols-3 gap-12">
               {members.map((member: any, idx: number) => (
                 <motion.div 
                   key={idx}
@@ -930,8 +931,8 @@ export default function App() {
         
         <div className="flex gap-16 items-center justify-center flex-wrap grayscale opacity-40 hover:opacity-100 transition-all duration-500">
            {clients.map((client: any, idx: number) => (
-             <motion.div 
-               key={idx} 
+             <motion.div
+               key={client.id || idx}
                whileHover={{ scale: 1.1, opacity: 1 }}
                className="flex items-center gap-4 px-10 py-5 bg-[#f8fafc] rounded-[2rem] shadow-sm border border-slate-50 transition-all"
              >
@@ -974,8 +975,8 @@ export default function App() {
 
           <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-8">
             {portfolio.map((proj: any, idx: number) => (
-              <motion.div 
-                key={idx}
+              <motion.div
+                key={proj.id || idx}
                 initial={{ opacity: 0, scale: 0.95 }}
                 whileInView={{ opacity: 1, scale: 1 }}
                 viewport={{ once: true }}
@@ -1054,11 +1055,39 @@ export default function App() {
                   viewport={{ once: true }}
                   className="rounded-3xl overflow-hidden shadow-2xl relative"
                 >
-                   <img
-                      src={hero?.whyUsImage && (hero.whyUsImage.startsWith('/uploads') || hero.whyUsImage.startsWith('/api/drive-file') || /^https?:/i.test(hero.whyUsImage)) ? resolveMediaUrl(hero.whyUsImage) : whyUsFallbackImage}
-                      alt="Event Management"
-                      className="w-full h-full object-cover"
-                   />
+                   {(() => {
+                     const customUrl: string = hero?.whyUsImage || '';
+                     const hasCustom = customUrl && /^https?:/i.test(customUrl);
+                     const isVideoFile = hasCustom && (
+                       /\/video\//i.test(customUrl) ||
+                       /\.(mp4|webm|mov|ogv|m4v)(\?|$)/i.test(customUrl)
+                     );
+                    
+                     // Kalau custom URL adalah gambar (bukan video), render <img>, bukan <video>.
+                     if (hasCustom && !isVideoFile) {
+                       return (
+                         <img
+                           key={customUrl}
+                           src={resolveMediaUrl(customUrl)}
+                           alt="Why Us"
+                           className="w-full h-full object-cover"
+                         />
+                       );
+                     }
+
+                     return (
+                       <video
+                         key={hasCustom ? customUrl : 'default'}
+                         src={hasCustom ? resolveMediaUrl(customUrl) : whyUsVideo}
+                         autoPlay
+                         muted
+                         loop
+                         playsInline
+                         className="w-full h-full object-cover"
+                         poster={whyUsFallbackImage}
+                       />
+                     );
+                   })()}
                    <div className="absolute inset-0 bg-blue-900/20" />
                 </motion.div>
              </div>
@@ -1077,8 +1106,8 @@ export default function App() {
 
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-8">
             {productionServices.map((item: any, idx: number) => (
-              <motion.div 
-                key={idx}
+              <motion.div
+                key={item.id || idx}
                 whileHover={{ scale: 1.05, y: -4 }}
                 onClick={() => setSelectedProductionService(item)}
                 className="bg-white p-6 rounded-2xl shadow-sm text-center border border-slate-100 flex flex-col items-center hover:shadow-lg hover:border-[#4FB9E6]/30 cursor-pointer transition-all group lg:min-h-[160px] justify-center"
@@ -1186,7 +1215,7 @@ export default function App() {
                    <button type="submit" className="w-full bg-spektrum-gold text-spektrum-blue font-bold py-4 rounded-xl hover:scale-[1.02] active:scale-95 transition-all shadow-xl">Kirim Pesan</button>
                 </form>
                 <div className="mt-8 flex justify-center gap-6">
-                  <a href={`https://instagram.com/${contact.instagram?.replace('@', '')}`} target="_blank" rel="noreferrer" className="flex items-center gap-2 text-sm text-blue-200 hover:text-spektrum-gold transition-colors">
+                  <a href={`https://instagram.com/${contact.instagram?.replace('@', '') || ''}`} target="_blank" rel="noreferrer" className="flex items-center gap-2 text-sm text-blue-200 hover:text-spektrum-gold transition-colors">
                     <Instagram size={18} /> {contact.instagram}
                   </a>
                 </div>
@@ -1216,8 +1245,8 @@ export default function App() {
 
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-8">
               {gallery.map((item: any, idx: number) => (
-                <motion.div 
-                  key={idx}
+                <motion.div
+                  key={item.id || idx}
                   initial={{ opacity: 0, scale: 0.95 }}
                   whileInView={{ opacity: 1, scale: 1 }}
                   viewport={{ once: true }}
@@ -1279,6 +1308,28 @@ export default function App() {
                     <li className="flex gap-4">
                        <MapPin className="text-[#4FB9E6] shrink-0" size={18} />
                        <span className="text-slate-500 font-bold text-sm leading-tight">{contact.address}</span>
+                    </li>
+                    <li>
+                       <div className="rounded-2xl overflow-hidden border border-slate-100 shadow-sm">
+                          <iframe
+                            title="Lokasi Connect Office Spektrum Production"
+                            src="https://maps.google.com/maps?q=Jl.+Pajajaran+No.37,+Pasir+Kaliki,+Kec.+Cicendo,+Kota+Bandung,+Jawa+Barat+40171&output=embed"
+                            width="100%"
+                            height="180"
+                            style={{ border: 0 }}
+                            loading="lazy"
+                            referrerPolicy="no-referrer-when-downgrade"
+                            allowFullScreen
+                          />
+                       </div>
+                       <a
+                         href="https://maps.google.com/maps?q=Jl.+Pajajaran+No.37,+Pasir+Kaliki,+Kec.+Cicendo,+Kota+Bandung,+Jawa+Barat+40171"
+                         target="_blank"
+                         rel="noreferrer"
+                         className="text-[10px] font-black uppercase tracking-widest text-[#4FB9E6] hover:text-[#004094] transition-colors mt-3 inline-block"
+                       >
+                         Buka di Google Maps
+                       </a>
                     </li>
                     <li className="flex gap-4">
                        <Mail className="text-[#4FB9E6] shrink-0" size={18} />
